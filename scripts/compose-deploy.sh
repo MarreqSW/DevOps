@@ -60,7 +60,10 @@ matches_target() {
     fail "missing image identity for $service"
   digests=$(timeout 30 docker image inspect -- "$image_id") || fail "could not inspect image for $service"
   jq -e 'type == "array" and length == 1 and ((.[0].RepoDigests // []) | type == "array")'     <<< "$digests" >/dev/null || fail "invalid image evidence for $service"
-  jq -e --arg desired "$desired" '(.[0].RepoDigests // []) | index($desired) != null' \
+  jq -e --arg desired "$desired" '
+    def canonical: sub("^(docker[.]io/)(library/)?"; "");
+    (.[0].RepoDigests // []) | map(canonical) | index($desired | canonical) != null
+  ' \
     <<< "$digests" >/dev/null
 }
 

@@ -16,7 +16,7 @@ set -Eeuo pipefail
 printf '%s\n' "$*" >> "$FIXTURE/log"
 case "$1 $2" in
   'ps -a') printf '123456789abc\n' ;;
-  'inspect --') jq -nc '{State:{Running:true,Health:{Status:"healthy"}},Image:"sha256:" + ("1" * 64)}|[.]' ;;
+  'inspect --') jq -nc '{State:{Running:true,Health:{Status:"healthy"}},Image:("sha256:" + ("1" * 64))}|[.]' ;;
   'image inspect')
     if [[ -e "$FIXTURE/running" ]]; then jq -nc --arg image "$DESIRED" '[{RepoDigests:[$image]}]'
     else printf '[{"RepoDigests":[]}]\n'; fi ;;
