@@ -1,10 +1,24 @@
 # Working in DevOps
 
-DevOps maintains reusable engineering orchestration for MarreqSW. Marreq supplies product source, configuration, test definitions, release evidence contracts, and runtime scripts. Never make DevOps a mandatory build, test, runtime, image, or startup dependency for ordinary Marreq use.
+DevOps maintains reusable engineering and operations mechanisms. Product
+repositories own policy, test definitions, environments and configuration.
+Do not move product-specific policies here without technical justification.
+Do not wrap native commands without adding a meaningful capability. Never add
+a mandatory DevOps dependency to ordinary Marreq development, build, test or
+runtime. Never hardcode Marreq infrastructure in reusable tools.
 
-- `.github/workflows/` owns the independent and reusable Actions jobs. Keep event triggers and environment ownership in the product repository. Pin external actions by full commit. Preserve gates, evidence, and failure propagation.
-- `crates/devops-cli/` owns the standalone Rust binary. Keep CLI parsing separate from repository checks. Report errors with actionable context and use meaningful exit codes. Prefer the standard library for simple tasks, avoid unsafe Rust, and commit the workspace lockfile.
-- `tests/` owns isolated integration fixtures. Use Bash for small adapters and fixtures with strict mode, quoted arguments, temporary files and cleanup traps. Use ShellCheck, actionlint with ShellCheck available, and the Cargo checks from the README.
-- `docs/` describes integration boundaries, compatibility, host prerequisites and rollback. Update those descriptions and `CHANGELOG.md` when behavior, supported inputs, or workflow contracts change.
+- `scripts/` implements operational tools using Bash for system orchestration.
+  Validate inputs, quote arguments, preserve failures and clean up temporary
+  files. Protect secrets and use strict host verification.
+- `crates/devops-cli/` contains the independent Rust CLI. Keep argument parsing
+  and validation separate, commit the lockfile and test failure paths.
+- `.github/workflows/` validates DevOps. Pin external actions by full revision.
+- `tests/` uses disposable directories and fake remote/container commands.
+  Run Cargo checks, Bash syntax checks, ShellCheck and actionlint.
+- `docs/` records tool contracts, migrations, safety and compatibility. Update
+  them and `CHANGELOG.md` with externally visible changes.
 
-Changes must compile and test without a Marreq checkout. When verifying integration, use a separate pinned product checkout and test both empty and initialized submodule states. Preserve ordinary Marreq development, self-hosting and databases. Use disposable databases and fake external processes for tests. Production operations require explicit authorization. Never dispatch a production release, deployment, backup, restore or disruptive test while validating a change. Keep environment secrets with their protected jobs and preserve strict SSH host verification. Leave release and merge decisions with maintainers.
+Keep DevOps buildable and testable without Marreq. Test product integrations
+both with and without the optional checkout. Production operations require
+explicit authorization. Never dispatch, deploy, back up or restore production
+to verify a change.

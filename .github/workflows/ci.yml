@@ -35,11 +35,12 @@ jobs:
           tool: shellcheck@0.11.0
       - name: Check Bash syntax and test the SSH handoff offline
         run: |
-          for script in tests/*.sh; do
+          for script in scripts/*.sh tests/*.sh; do
             bash -n "$script"
           done
-          shellcheck tests/*.sh
-          bash tests/production-ssh.sh .github/workflows/production-ssh.yml
+          shellcheck scripts/*.sh tests/*.sh
+          bash tests/production-ssh.sh scripts/ssh-deploy.sh
+          bash tests/operations.sh "$PWD/scripts"
       - name: Check workflow syntax and embedded Bash
         run: |
           work=$(mktemp -d)

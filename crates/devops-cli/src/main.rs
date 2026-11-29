@@ -9,8 +9,8 @@ Usage: devops [--repo PATH] verify-pin
        devops --help
        devops --version
 
-Verify that Marreq's indexed optional DevOps gitlink and reusable workflow
-references use the same commit. The repository defaults to the current directory.";
+Verify the staged optional DevOps gitlink and an initialized checkout.
+The repository defaults to the current directory.";
 
 enum Command {
     Help,

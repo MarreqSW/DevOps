@@ -2,12 +2,6 @@ use std::path::Path;
 use std::process::Command;
 
 const URL: &str = "https://github.com/MarreqSW/DevOps.git";
-const WORKFLOWS: [(&str, &str); 3] = [
-    ("marreq-ci.yml", "marreq-ci.yml"),
-    ("release-artifacts.yml", "marreq-release.yml"),
-    ("deploy-production.yml", "marreq-production.yml"),
-];
-
 fn git(repo: &Path, args: &[&str]) -> Result<String, String> {
     let output = Command::new("git")
         .args(args)
@@ -42,24 +36,10 @@ fn gitlink(entry: &str) -> Option<&str> {
     }
 }
 
-fn check_workflow(content: &str, target: &str, sha: &str) -> bool {
-    let expected = format!("MarreqSW/DevOps/.github/workflows/{target}@{sha}");
-    let mut devops_uses = content.lines().filter_map(|line| {
-        let value = line.trim_start().strip_prefix("uses:")?;
-        value.split_ascii_whitespace().next().filter(|value| {
-            let prefix = "MarreqSW/DevOps/";
-            value
-                .get(..prefix.len())
-                .is_some_and(|part| part.eq_ignore_ascii_case(prefix))
-        })
-    });
-    devops_uses.next() == Some(expected.as_str()) && devops_uses.next().is_none()
-}
-
 pub fn verify(repo: &Path) -> Result<String, String> {
     let entry = git(repo, &["ls-files", "--stage", "--", "devops"])?;
     let sha = gitlink(&entry).ok_or(
-        "expected one stage-zero devops gitlink. Stage the desired pin from the Marreq root",
+        "expected one stage-zero devops gitlink. Stage the desired pin from the product repository root",
     )?;
     for (key, expected) in [("path", "devops"), ("url", URL)] {
         let key = format!("submodule.devops.{key}");
@@ -72,14 +52,9 @@ pub fn verify(repo: &Path) -> Result<String, String> {
         }
     }
 
-    for (caller, target) in WORKFLOWS {
-        let path = format!(".github/workflows/{caller}");
-        let content = git(repo, &["show", &format!(":{path}")])?;
-        if !check_workflow(&content, target, sha) {
-            return Err(format!(
-                "{path} must contain exactly one DevOps call to {target}@{sha}"
-            ));
-        }
+    let checkout = repo.join("devops");
+    if checkout.join(".git").exists() && git(&checkout, &["rev-parse", "HEAD"])?.trim() != sha {
+        return Err("the DevOps checkout does not match the staged gitlink".into());
     }
     Ok(sha.to_owned())
 }
@@ -95,14 +70,5 @@ mod tests {
         assert_eq!(gitlink(&format!("160000 {SHA} 0\tdevops\n")), Some(SHA));
         assert_eq!(gitlink(&format!("100644 {SHA} 0\tdevops\n")), None);
         assert_eq!(gitlink(&format!("160000 {SHA} 1\tdevops\n")), None);
-    }
-
-    #[test]
-    fn requires_one_immutable_call() {
-        let call = format!("    uses: MarreqSW/DevOps/.github/workflows/ci.yml@{SHA}");
-        assert!(check_workflow(&call, "ci.yml", SHA));
-        assert!(!check_workflow(&call, "other.yml", SHA));
-        assert!(!check_workflow(&format!("{call}\n{call}"), "ci.yml", SHA));
-        assert!(!check_workflow(&call.replace(SHA, "main"), "ci.yml", SHA));
     }
 }
