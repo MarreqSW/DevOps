@@ -1,0 +1,77 @@
+name: Marreq protected production SSH
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+      action:
+        required: true
+        type: string
+      dry_run:
+        required: true
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  ssh:
+    if: >-
+      github.repository == 'MarreqSW/Marreq' &&
+      ((github.event_name == 'workflow_dispatch' &&
+        startsWith(github.workflow_ref, 'MarreqSW/Marreq/.github/workflows/deploy-production.yml@')) ||
+       (github.event_name == 'push' && github.ref_type == 'tag' &&
+        startsWith(github.workflow_ref, 'MarreqSW/Marreq/.github/workflows/release-artifacts.yml@')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    concurrency:
+      group: marreq-production
+      cancel-in-progress: false
+    steps:
+      - name: Deploy via restricted SSH entrypoint
+        shell: bash
+        env:
+          PRODUCT_TAG: ${{ inputs.tag }}
+          DEPLOY_ACTION: ${{ inputs.action }}
+          DEPLOY_DRY_RUN: ${{ inputs.dry_run }}
+          DEPLOY_SSH_KNOWN_HOSTS: ${{ vars.DEPLOY_SSH_KNOWN_HOSTS }}
+          DEPLOY_SSH_PRIVATE_KEY: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
+          DEPLOY_SSH_HOST: ${{ vars.DEPLOY_SSH_HOST }}
+          DEPLOY_SSH_PORT: ${{ vars.DEPLOY_SSH_PORT }}
+          DEPLOY_SSH_USER: ${{ vars.DEPLOY_SSH_USER }}
+          DEPLOY_PUBLIC_URL: ${{ vars.DEPLOY_PUBLIC_URL }}
+        run: |
+          set -Eeuo pipefail
+          umask 077
+
+          [[ "$PRODUCT_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          [[ "$DEPLOY_ACTION" == deploy || "$DEPLOY_ACTION" == rollback ]]
+          [[ "$DEPLOY_DRY_RUN" == true || "$DEPLOY_DRY_RUN" == false ]]
+          [[ -n "$DEPLOY_SSH_HOST" && -n "$DEPLOY_SSH_USER" ]]
+          [[ -n "$DEPLOY_SSH_KNOWN_HOSTS" && -n "$DEPLOY_SSH_PRIVATE_KEY" ]] || {
+            echo "Production SSH key or host verification is missing" >&2
+            exit 1
+          }
+          port="${DEPLOY_SSH_PORT:-22}"
+          if [[ ! "$port" =~ ^[0-9]{1,5}$ ]] || (( 10#$port < 1 || 10#$port > 65535 )); then
+            echo "Invalid production SSH port" >&2
+            exit 1
+          fi
+
+          ssh_dir=$(mktemp -d)
+          trap 'rm -rf -- "$ssh_dir"' EXIT
+          printf '%s\n' "$DEPLOY_SSH_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          printf '%s\n' "$DEPLOY_SSH_PRIVATE_KEY" > "$ssh_dir/key"
+          unset DEPLOY_SSH_PRIVATE_KEY
+
+          remote=("$DEPLOY_ACTION")
+          if [[ "$DEPLOY_DRY_RUN" == true ]]; then
+            remote+=(--dry-run)
+          fi
+          remote+=("$PRODUCT_TAG")
+          ssh -F /dev/null             -i "$ssh_dir/key"             -o IdentitiesOnly=yes             -o BatchMode=yes             -o StrictHostKeyChecking=yes             -o UserKnownHostsFile="$ssh_dir/known_hosts"             -o GlobalKnownHostsFile=/dev/null             -o ForwardAgent=no             -o ClearAllForwardings=yes             -p "$port"             -- "$DEPLOY_SSH_USER@$DEPLOY_SSH_HOST" "${remote[@]}"
+          printf 'Deployment command completed for %s (%s, dry_run=%s)\n' "$PRODUCT_TAG" "$DEPLOY_ACTION" "$DEPLOY_DRY_RUN"
+          printf 'Public URL: %s\n' "${DEPLOY_PUBLIC_URL:-unset}"

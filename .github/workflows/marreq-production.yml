@@ -1,0 +1,44 @@
+name: Marreq production redeploy
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+      action:
+        required: true
+        type: string
+      dry_run:
+        required: true
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  authorize:
+    if: github.repository == 'MarreqSW/Marreq' && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    outputs:
+      product_tag: ${{ steps.check.outputs.product_tag }}
+    steps:
+      - name: Require a published non-draft product release
+        id: check
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRODUCT_TAG: ${{ inputs.tag }}
+        run: |
+          [[ "$PRODUCT_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$PRODUCT_TAG" |
+            jq -e '.draft == false and .prerelease == false' >/dev/null
+          echo "product_tag=$PRODUCT_TAG" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: authorize
+    uses: ./.github/workflows/production-ssh.yml
+    with:
+      tag: ${{ needs.authorize.outputs.product_tag }}
+      action: ${{ inputs.action }}
+      dry_run: ${{ inputs.dry_run }}
