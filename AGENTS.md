@@ -22,3 +22,5 @@ Keep DevOps buildable and testable without Marreq. Test product integrations
 both with and without the optional checkout. Production operations require
 explicit authorization. Never dispatch, deploy, back up or restore production
 to verify a change.
+
+The committed `OPERATIONS_API` marker is part of the operator-facing compatibility contract. Update it only for a breaking change.

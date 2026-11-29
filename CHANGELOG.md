@@ -12,6 +12,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   selective updates, and post-update health and identity checks.
 - Restricted SSH transport, shared operation locking, bounded HTTP checks and
   verified backup publication with offline fixtures.
+- Atomic file publication and configurable dated snapshot retention with a read-only plan.
 
 ### Changed
 

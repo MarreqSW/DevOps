@@ -7,6 +7,7 @@ verified backup publication. Product repositories own their workflows, test
 selections, authorization, environments and deployment configuration.
 
 ## Use the toolbox
+The versioned `OPERATIONS_API` file identifies the script contract used by product installers.
 
 Clone it independently or initialize the optional `devops/` submodule in a
 product checkout. The operational tools are Bash executables and run without a
@@ -49,6 +50,7 @@ shellcheck scripts/*.sh tests/*.sh
 bash tests/verify-pin.sh target/debug/devops
 bash tests/production-ssh.sh scripts/ssh-deploy.sh
 bash tests/operations.sh scripts
+bash tests/storage.sh scripts
 actionlint
 ```
 

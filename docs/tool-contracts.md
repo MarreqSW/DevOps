@@ -73,3 +73,25 @@ inside the published snapshot.
 
 The tools use exit 2 for invalid command-line usage and return nonzero on
 failed operations. SSH also propagates the remote exit status.
+
+## Atomic file publication
+
+`scripts/publish-file.sh ABSOLUTE_DESTINATION OCTAL_MODE` reads bytes on stdin.
+The parent must exist and be trusted by the operator. An existing destination
+must be a caller-owned regular file. The tool creates a temporary sibling,
+writes it privately, applies the requested mode, then renames it into place.
+It rejects modes that permit writes by other users. A failed read, chmod or
+rename returns nonzero and leaves an existing file in place. The caller chooses
+the file format and holds any necessary operation lock.
+
+## Dated snapshot retention
+
+`scripts/backup-retention.sh {plan|prune} ROOT PREFIX- KEEP_DAILY KEEP_WEEKLY METADATA_FILE`
+works on a private caller-owned backup root. Snapshot names combine the prefix
+with `YYYYMMDDTHHMMSS±HHMM`. A snapshot must contain a nonempty regular
+`SHA256SUMS` and the named regular metadata file. Keep the newest daily count
+by directory mtime, then the newest remaining snapshot per ISO week up to the
+weekly limit. The tool prints candidate basenames. Plan leaves the filesystem
+untouched. Prune deletes only eligible selected snapshots on the root
+filesystem and stops if a removal fails. The caller must hold the same lock
+used to collect and publish backups. Review plan against disposable data.
