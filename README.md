@@ -36,12 +36,30 @@ pin for the protected runner and deployed host checkout. Standard Marreq
 development, builds, ordinary tests and runtime work from the product alone.
 See the [Marreq migration and adoption record](docs/marreq-migration.md).
 
+## Marreq release and API tools
+
+Build the two standalone CLIs with `cargo build --locked -p marreq-release
+-p marreq-contracts`. Run `npm ci` here to enable the OpenAPI bundler and
+TypeScript generator. The contracts CLI uses the checksum-pinned oasdiff
+installed by `scripts/install-oasdiff.sh`. Put its directory on `PATH` or set
+`OASDIFF` to the binary path when running locally.
+
+Run the CLIs from the product checkout or pass `--repo /path/to/Marreq`.
+`marreq-release check` reads the working tree by default. CI passes explicit
+candidate and base revisions where it compares committed metadata. Only
+`marreq-release sync` without `--check` modifies registry mirrors. The
+coordinated release command expects the Marreq workflow environment and runs
+from the authorized product checkout. See the [tool contracts](docs/tool-contracts.md).
+
 ## Validate and contribute
 
 Use the pinned Rust toolchain from `rust-toolchain.toml`, Bash, ShellCheck,
 actionlint and jq. The operation tests use fake infrastructure.
 
 ```sh
+npm ci
+scripts/install-oasdiff.sh
+export PATH="$HOME/.cache/marreq-contracts:$PATH"
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked

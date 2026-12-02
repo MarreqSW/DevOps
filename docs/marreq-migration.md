@@ -55,3 +55,12 @@ There is no independent infrastructure provisioner, performance engine, or
 general-purpose release library to migrate. DevOps API version 1 contains the
 contracts used by the production adapters. Compatible tool updates are adopted
 through a single gitlink revision.
+
+
+## Release and contract extraction
+
+The subsequent migration moves the two standalone CLIs, coordinated release
+transport and locked standards tooling into DevOps. Marreq continues to own
+its release inputs, OpenAPI sources, configuration, integration assertions and
+workflow authorization. The compiled migration runner stays in Marreq at
+`marreq-migrations/`. The earlier inventory records the original baseline.

@@ -5,6 +5,11 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Run Marreq's release validation, impact analysis and coordinated publication
+  from the pinned toolbox.
+- Provide the standalone API compatibility CLI and locked OpenAPI and
+  TypeScript tooling for Marreq's contract checks.
+
 ### Added
 
 - Independent locked Rust workspace, CI and integration pin verifier.

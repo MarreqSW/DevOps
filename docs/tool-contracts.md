@@ -95,3 +95,21 @@ weekly limit. The tool prints candidate basenames. Plan leaves the filesystem
 untouched. Prune deletes only eligible selected snapshots on the root
 filesystem and stops if a removal fails. The caller must hold the same lock
 used to collect and publish backups. Review plan against disposable data.
+
+
+## Marreq release and contract commands
+
+The product checkout supplies the authoritative version registry, changelogs,
+impact map, Git history, OpenAPI source, compatibility metadata and product
+fixtures. Both CLIs support `--repo PATH`. Use absolute evidence and output
+paths when invoking them from a different directory. Set
+`MARREQ_OPENAPI_BUNDLER` to the absolute path of this checkout's bundler when
+running the contract binary independently of the tree where it was built.
+Offline verification of retained JSON bundles does not invoke that bundler.
+
+The product's authorized release job runs `scripts/coordinated-release.sh`
+with `plan` or `publish`, from the Marreq root. The workflow supplies an
+authorized candidate SHA, annotated tag, work directory and job credentials.
+Published evidence keeps the Marreq workflow identity and existing schemas.
+Both jobs use the same DevOps gitlink from the candidate. Verify locally with
+the disposable GitHub and registry fixtures from Marreq.
