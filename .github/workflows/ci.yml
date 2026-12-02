@@ -1,0 +1,71 @@
+name: DevOps CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  standalone:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install the pinned workspace toolchain
+        run: rustup show active-toolchain
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install locked contract tooling
+        run: |
+          npm ci
+          scripts/install-oasdiff.sh
+      - name: Check Rust formatting and lint
+        run: |
+          cargo fmt --all -- --check
+          cargo clippy --workspace --all-targets --locked -- -D warnings
+      - uses: taiki-e/install-action@1e29709c0ec63babbe8f266397a465f29a825f91 # v2.87.31
+        with:
+          tool: cargo-deny
+      - name: Audit the toolbox dependency lock
+        run: cargo deny --locked check advisories
+      - name: Test and build the standalone workspace
+        run: |
+          cargo test --workspace --locked
+          cargo build --workspace --locked
+          bash tests/verify-pin.sh target/debug/devops
+      - uses: taiki-e/install-action@1e29709c0ec63babbe8f266397a465f29a825f91 # v2.87.31
+        with:
+          tool: shellcheck@0.11.0
+      - name: Check Bash syntax and test the SSH handoff offline
+        run: |
+          for script in scripts/*.sh tests/*.sh; do
+            bash -n "$script"
+          done
+          shellcheck scripts/*.sh tests/*.sh
+          bash tests/production-ssh.sh scripts/ssh-deploy.sh
+          bash tests/operations.sh "$PWD/scripts"
+          bash tests/storage.sh "$PWD/scripts"
+      - name: Exercise selective deployment in disposable Docker Compose
+        run: bash tests/compose-live.sh "$PWD/scripts"
+      - name: Check workflow syntax and embedded Bash
+        run: |
+          work=$(mktemp -d)
+          trap 'rm -rf -- "$work"' EXIT
+          archive="$work/actionlint.tar.gz"
+          curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 \
+            https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz \
+            -o "$archive"
+          printf '%s  %s\n' 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8 "$archive" |
+            sha256sum --check
+          tar -xzf "$archive" -C "$work" actionlint
+          "$work/actionlint" -color

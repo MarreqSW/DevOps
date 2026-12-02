@@ -1,0 +1,4 @@
+[advisories]
+# Match the product workspace policy for the extracted tooling.
+# Vulnerability advisories still apply to transitive dependencies.
+unmaintained = "workspace"
