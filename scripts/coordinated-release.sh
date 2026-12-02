@@ -37,7 +37,8 @@ download() {
   echo "${expected#sha256:}  $output" | sha256sum --check --status
 }
 upload() {
-  local id=$1 file=$2
+  local id=$1 file=$2 content_type=application/json
+  [[ "$file" != *.tar.gz ]] || content_type=application/gzip
   curl --fail-with-body --silent --show-error --request POST \
     --header "Authorization: Bearer $GH_TOKEN" --header 'Content-Type: application/json' \
     --data-binary "@$assets/$file" \
