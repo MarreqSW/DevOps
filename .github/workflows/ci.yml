@@ -33,6 +33,11 @@ jobs:
         run: |
           cargo fmt --all -- --check
           cargo clippy --workspace --all-targets --locked -- -D warnings
+      - uses: taiki-e/install-action@1e29709c0ec63babbe8f266397a465f29a825f91 # v2.87.31
+        with:
+          tool: cargo-deny
+      - name: Audit the toolbox dependency lock
+        run: cargo deny --locked check advisories
       - name: Test and build the standalone workspace
         run: |
           cargo test --workspace --locked
