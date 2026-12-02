@@ -5,6 +5,10 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Bounded, digest-verified installation of operations packages and optional retention of a verified Marreq operations package in coordinated releases.
+
 ## [0.0.0] - 2026-12-02
 
 ### Added
