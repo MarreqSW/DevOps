@@ -14,6 +14,9 @@ plan=$work/plan.json
 assets=$work/assets
 components=(server cloud frontend mcp)
 files=(release-manifest.json {server,cloud}-provenance.json {server,cloud}-compatibility.json {server,cloud,frontend,mcp}-contract.json)
+if [[ ${MARREQ_OPERATIONS_BUNDLE:-false} == true ]]; then
+  files+=(marreq-operations.tar.gz)
+fi
 
 fail() { echo "Release: $*" >&2; exit 1; }
 api() { gh api "repos/$repo/$1" "${@:2}"; }
@@ -312,6 +315,18 @@ publish() {
 
   "$release" release-assets --plan "$plan" --directory "$assets" --digests "$digests" \
     --run-id "$GITHUB_RUN_ID" --timestamp "$timestamp" --tag-object "$TAG_OBJECT"
+  if [[ ${MARREQ_OPERATIONS_BUNDLE:-false} == true ]]; then
+    local expected_package="$work/marreq-operations.tar.gz" operations_sha pin
+    python3 scripts/build-operations-package.py "$expected_package"
+    cmp "$assets/marreq-operations.tar.gz" "$expected_package" ||
+      fail "operations package differs from the reviewed checkout"
+    operations_sha=$(sha256sum "$expected_package")
+    pin=$(git rev-parse "$head:devops")
+    jq --arg digest "${operations_sha%% *}" --arg pin "$pin" \
+      '.operations = {file:"marreq-operations.tar.gz", sha256:$digest, devops_sha:$pin, api:1}' \
+      "$manifest" > "$work/manifest-with-operations.json"
+    mv "$work/manifest-with-operations.json" "$manifest"
+  fi
   if [[ -f "$work/remote/release-manifest.json" ]]; then
     cmp "$manifest" "$work/remote/release-manifest.json" || fail "publication journal disagrees with the validated plan"
   fi
