@@ -5,14 +5,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-- Reconcile Compose overrides for empty plans, exclude one-off containers, and
-  bound deployment commands and SSH sessions.
-- Verify snapshot contents before they count toward retention quotas.
-
-- Run Marreq's release validation, impact analysis and coordinated publication
-  from the pinned toolbox.
-- Provide the standalone API compatibility CLI and locked OpenAPI and
-  TypeScript tooling for Marreq's contract checks.
+## [0.0.0] - 2026-12-02
 
 ### Added
 
@@ -22,8 +15,18 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Restricted SSH transport, shared operation locking, bounded HTTP checks and
   verified backup publication with offline fixtures.
 - Atomic file publication and configurable dated snapshot retention with a read-only plan.
+- Marreq release validation, impact analysis and coordinated publication from
+  the pinned toolbox.
+- Standalone API compatibility CLI and locked OpenAPI and TypeScript tooling
+  for Marreq's contract checks.
 
 ### Changed
 
 - The optional gitlink is the single DevOps version reference.
 - Product repositories own their CI, release and deployment policies.
+- Deployment commands and SSH sessions have explicit time limits.
+
+### Fixed
+
+- Reconcile Compose overrides for empty plans and exclude one-off containers.
+- Verify snapshot contents before they count toward retention quotas.
