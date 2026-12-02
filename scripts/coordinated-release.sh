@@ -40,7 +40,7 @@ upload() {
   local id=$1 file=$2 content_type=application/json
   [[ "$file" != *.tar.gz ]] || content_type=application/gzip
   curl --fail-with-body --silent --show-error --request POST \
-    --header "Authorization: Bearer $GH_TOKEN" --header 'Content-Type: application/json' \
+    --header "Authorization: Bearer $GH_TOKEN" --header "Content-Type: $content_type" \
     --data-binary "@$assets/$file" \
     "https://uploads.github.com/repos/$repo/releases/$id/assets?name=$file" >/dev/null
 }
