@@ -21,6 +21,13 @@ fi
 [[ -n "${DEPLOY_SSH_KNOWN_HOSTS:-}" && -n "${DEPLOY_SSH_PRIVATE_KEY:-}" ]] ||
   fail 'SSH key and verified known_hosts are required'
 
+limit=${DEPLOY_SSH_TIMEOUT_SECONDS:-}
+ssh_command=(ssh)
+if [[ -n "$limit" ]]; then
+  [[ "$limit" =~ ^[1-9][0-9]{0,4}$ ]] || fail 'invalid SSH timeout'
+  (( limit <= 86400 )) || fail 'invalid SSH timeout'
+  ssh_command=(timeout --kill-after=5 "$limit" ssh)
+fi
 ssh_dir=$(mktemp -d)
 trap 'rm -rf -- "$ssh_dir"' EXIT
 printf '%s\n' "$DEPLOY_SSH_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
@@ -31,9 +38,26 @@ remote=("$action")
 if [[ "$dry_run" == true ]]; then remote+=(--dry-run); fi
 remote+=("$release")
 
-ssh -F /dev/null -i "$ssh_dir/key" \
+interrupt() {
+  trap '' HUP INT TERM
+  if [[ -n "$limit" ]]; then
+    kill -TERM -- "-$active" "$active" 2>/dev/null || true
+  else
+    kill -TERM "$active" 2>/dev/null || true
+  fi
+  wait "$active" 2>/dev/null || true
+  exit "$1"
+}
+
+"${ssh_command[@]}" -F /dev/null -i "$ssh_dir/key" \
   -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
   -o UserKnownHostsFile="$ssh_dir/known_hosts" -o GlobalKnownHostsFile=/dev/null \
   -o ForwardAgent=no -o ClearAllForwardings=yes -o ConnectTimeout=15 \
-  -p "$port" -- "$user@$host" "${remote[@]}"
+  -p "$port" -- "$user@$host" "${remote[@]}" &
+active=$!
+trap 'interrupt 129' HUP
+trap 'interrupt 130' INT
+trap 'interrupt 143' TERM
+wait "$active"
+trap - HUP INT TERM
 printf 'Deployment command completed for %s (%s, dry_run=%s)\n' "$release" "$action" "$dry_run"

@@ -15,7 +15,11 @@ cat > "$work/docker" <<'MOCK'
 set -Eeuo pipefail
 printf '%s\n' "$*" >> "$FIXTURE/log"
 case "$1 $2" in
-  'ps -a') printf '123456789abc\n' ;;
+  'ps -a')
+    printf '123456789abc\tFalse\n'
+    if [[ -e "$FIXTURE/oneoff" ]]; then printf 'fedcba987654\ttRuE\n'; fi
+    if [[ -e "$FIXTURE/replica" ]]; then printf 'fedcba987654\tFalse\n'; fi ;;
+
   'inspect --') jq -nc '{State:{Running:true,Health:{Status:"healthy"}},Image:("sha256:" + ("1" * 64))}|[.]' ;;
   'image inspect')
     if [[ -e "$FIXTURE/running" ]]; then jq -nc --arg image "$DESIRED" '[{RepoDigests:[$image]}]'
@@ -28,6 +32,12 @@ case "$1 $2" in
       touch "$FIXTURE/running"
     else exit 9; fi ;;
   'pull '*)
+    if [[ -e "$FIXTURE/stall" ]]; then
+      sleep 60 &
+      echo "$!" > "$FIXTURE/child"
+      trap 'wait; exit 143' TERM
+      wait
+    fi
     [[ "$2" == "$DESIRED" && ! -e "$FIXTURE/fail-pull" ]] ;;
   *) exit 9 ;;
 esac
@@ -62,6 +72,45 @@ rm "$work/fail-up"
 "$scripts/compose-deploy.sh" apply < "$work/request"
 jq -e --arg image "$DESIRED" '.services.app | .image == $image and .init == true and (has("build")|not)' "$work/override.yml"
 [[ "$("$scripts/compose-deploy.sh" plan < "$work/request")" == '[]' ]]
+
+touch "$work/oneoff"
+[[ "$("$scripts/compose-deploy.sh" plan < "$work/request")" == '[]' ]]
+touch "$work/replica"
+if "$scripts/compose-deploy.sh" plan < "$work/request"; then exit 1; fi
+rm "$work/replica"
+printf '{}' > "$work/override.yml"
+: > "$work/log"
+jq '.expected = []' "$work/request" | "$scripts/compose-deploy.sh" apply
+jq -e --arg image "$DESIRED" '.services.app.image == $image' "$work/override.yml"
+if grep -Eq '^pull |^compose .* up ' "$work/log"; then exit 1; fi
+touch -d '2010-01-01 UTC' "$work/override.yml"
+mtime=$(stat -c %y "$work/override.yml")
+jq '.expected = []' "$work/request" | "$scripts/compose-deploy.sh" apply
+[[ "$(stat -c %y "$work/override.yml")" == "$mtime" ]]
+
+rm "$work/running"
+touch "$work/stall"
+status=0
+jq '.timeout_seconds = 2' "$work/request" |
+  "$scripts/compose-deploy.sh" apply > "$work/timed-output" 2> "$work/timed-error" || status=$?
+[[ "$status" == 124 ]]
+grep -F 'timeout in pull at app. Verified services: (none)' "$work/timed-error"
+if kill -0 "$(< "$work/child")" 2>/dev/null; then exit 1; fi
+rm "$work/child"
+"$scripts/compose-deploy.sh" apply < "$work/request" > "$work/signal-output" 2> "$work/signal-error" &
+deployment=$!
+for _ in {1..100}; do
+  [[ ! -s "$work/child" ]] || break
+  sleep 0.05
+done
+[[ -s "$work/child" ]]
+kill -TERM "$deployment"
+status=0
+wait "$deployment" || status=$?
+[[ "$status" == 143 ]]
+if kill -0 "$(< "$work/child")" 2>/dev/null; then exit 1; fi
+grep -F 'interrupted in pull at app' "$work/signal-error"
+rm "$work/stall"
 
 "$scripts/http-check.sh" http://example.invalid/ready 200
 if HTTP_FIXTURE_STATUS=503 "$scripts/http-check.sh" http://example.invalid/ready 200; then exit 1; fi

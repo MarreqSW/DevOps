@@ -16,7 +16,10 @@ The fields are:
 - `services`, an ordered array of objects with `name` and `image` fields. Images
   must use full SHA-256 references. The caller chooses service order and digests.
 
-Plan uses Docker inspection to print the JSON array of services needing updates.
+An optional integer `timeout_seconds` limits each invocation to 1–86400
+seconds and defaults to 900. Plan prints the JSON array of services needing
+recreation. Inspection excludes containers marked as Compose one-offs and
+rejects multiple primary replicas.
 A missing, stopped, unhealthy, or digest-mismatched service is selected. It does
 not write an override, pull an image or start a container.
 
@@ -26,10 +29,14 @@ explicitly retained override, parsed by the caller if it uses legacy YAML.
 Hold a caller-owned operation lock across preflight, approval, apply and state
 recording. Apply rechecks the plan, preserves unrelated override fields, checks
 the resolved Compose images and pulls every changed image before writing the
-override atomically. Updates run one service at a time, with builds and
+override atomically. An empty recreation plan still reconciles the override.
+An identical override keeps its existing modification time. Updates run one service at a time, with builds and
 dependency recreation disabled. Each must pass Compose readiness and digest
 verification. A failure identifies the failed service and lists services
-already verified. A partial update leaves the desired override in place for
+already verified. Command deadlines use the smaller of the per-command limit
+and the remaining monotonic budget. Timeouts exit 124. Signal handling
+terminates the active command group and allows five seconds before forcing
+termination. A partial update leaves the desired override in place for
 diagnosis and an explicit retry. The product records installed state only
 after its own runtime and persistence checks.
 
@@ -43,7 +50,7 @@ caller. No database recovery command is exposed by this tool.
 `scripts/ssh-deploy.sh {deploy|rollback} RELEASE {true|false}` transmits the
 requested command to a restricted SSH identity. The caller supplies
 `DEPLOY_SSH_HOST`, `DEPLOY_SSH_USER`, optional `DEPLOY_SSH_PORT`,
-`DEPLOY_SSH_KNOWN_HOSTS` and `DEPLOY_SSH_PRIVATE_KEY`. The last two are written
+`DEPLOY_SSH_KNOWN_HOSTS` and `DEPLOY_SSH_PRIVATE_KEY`. Set `DEPLOY_SSH_TIMEOUT_SECONDS` to bound the SSH session. The last two credential inputs are written
 into temporary private files and removed on exit. SSH checks the supplied host
 keys and disables agent and port forwarding. A true dry-run flag sends
 `--dry-run`. The remote adapter defines its read-only planning behavior.
@@ -88,13 +95,14 @@ the file format and holds any necessary operation lock.
 
 `scripts/backup-retention.sh {plan|prune} ROOT PREFIX- KEEP_DAILY KEEP_WEEKLY METADATA_FILE`
 works on a private caller-owned backup root. Snapshot names combine the prefix
-with `YYYYMMDDTHHMMSS±HHMM`. A snapshot must contain a nonempty regular
-`SHA256SUMS` and the named regular metadata file. Keep the newest daily count
-by directory mtime, then the newest remaining snapshot per ISO week up to the
-weekly limit. The tool prints candidate basenames. Plan leaves the filesystem
-untouched. Prune deletes only eligible selected snapshots on the root
-filesystem and stops if a removal fails. The caller must hold the same lock
-used to collect and publish backups. Review plan against disposable data.
+with `YYYYMMDDTHHMMSS±HHMM`. Both plan and prune recompute the checksums of the
+regular files on the snapshot filesystem. The GNU SHA-256 manifest must cover
+every file and include the named regular metadata file. Invalid snapshots are
+reported and preserved. Keep the newest verified daily count by directory
+mtime, then the newest remaining verified snapshot per ISO week. The tool
+defers deletion until both requested quotas are met. Plan prints the same
+candidate basenames as prune and leaves the backup root untouched. Hold the
+same lock used to collect and publish backups.
 
 
 ## Marreq release and contract commands

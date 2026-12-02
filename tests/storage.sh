@@ -30,3 +30,21 @@ test -d "$work/backups/daily-20261129T030000+0000"
 test -d "$work/backups/daily-20261122T030000+0000"
 test -d "$work/backups/.incomplete-daily"
 test -L "$work/backups/daily-20261119T030000+0000"
+
+
+# Recent corrupt snapshots must never push the last verified copy out.
+mkdir "$work/corrupt"
+for date in 20261202 20261201 20261130; do
+  snapshot="$work/corrupt/daily-${date}T030000+0000"
+  mkdir "$snapshot"
+  printf '{}\n' > "$snapshot/meta.json"
+  printf '%s\n' "$date" > "$snapshot/dump"
+  (cd "$snapshot" && sha256sum ./meta.json dump > SHA256SUMS)
+  touch -d "${date:0:4}-${date:4:2}-${date:6:2} 03:00 UTC" "$snapshot"
+done
+printf 'corrupt\n' > "$work/corrupt/daily-20261202T030000+0000/dump"
+printf 'uncovered\n' > "$work/corrupt/daily-20261201T030000+0000/extra"
+for action in plan prune; do
+  [[ -z "$("$scripts/backup-retention.sh" "$action" "$work/corrupt" daily- 2 0 meta.json)" ]]
+done
+test -f "$work/corrupt/daily-20261130T030000+0000/dump"

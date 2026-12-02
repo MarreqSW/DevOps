@@ -5,6 +5,10 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Reconcile Compose overrides for empty plans, exclude one-off containers, and
+  bound deployment commands and SSH sessions.
+- Verify snapshot contents before they count toward retention quotas.
+
 - Run Marreq's release validation, impact analysis and coordinated publication
   from the pinned toolbox.
 - Provide the standalone API compatibility CLI and locked OpenAPI and
