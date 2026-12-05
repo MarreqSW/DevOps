@@ -121,3 +121,21 @@ authorized candidate SHA, annotated tag, work directory and job credentials.
 Published evidence keeps the Marreq workflow identity and existing schemas.
 Both jobs use the same DevOps gitlink from the candidate. Verify locally with
 the disposable GitHub and registry fixtures from Marreq.
+
+
+## Verified operations packages
+
+`scripts/operations-package.py` is a standard-library Python module for host
+launchers. Callers authorize the release and provide its archive, SHA-256,
+allowed top-level directories and required paths. The installer enforces
+size limits, accepts only regular files in those directories and verifies
+the layout and bytes of an existing installation. New installations are
+staged and renamed into a private, caller-owned store keyed by digest.
+Callers serialize operations and choose which installed package to activate.
+
+The existing coordinated Marreq publisher can retain this optional asset
+when the product workflow sets `MARREQ_OPERATIONS_BUNDLE=true`. The product
+provides the archive in the validated assets and a deterministic
+`scripts/build-operations-package.py`. The publisher regenerates and
+byte-compares the package and records its SHA-256 and exact DevOps gitlink
+before finalizing the release.
